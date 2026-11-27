@@ -61,6 +61,10 @@ jobs:
           [ -n "$TAGS" ] || TAGS="with_quic,with_dhcp,with_utls,with_clash_api,with_ebpf,badlinkname,tfogo_checklinkname0"
           [ -n "$GOV" ]  || GOV="1.26.8"
           [ -n "$NDK" ]  || NDK="r29"
+          # 上游 CI 的版本可能落后于源码；同时满足 go / toolchain 指令
+          MOD_GO="$(awk '$1 == "go" { print $2; exit }' go.mod)"
+          TOOLCHAIN_GO="$(awk '$1 == "toolchain" && $2 ~ /^go[0-9]/ { sub(/^go/, "", $2); print $2; exit }' go.mod)"
+          GOV="$(printf '%s\n' "$GOV" "$MOD_GO" "$TOOLCHAIN_GO" | sed '/^$/d' | sort -V | tail -n1)"
           {
             echo "tags=$TAGS"
             echo "go=$GOV"
@@ -118,19 +122,20 @@ jobs:
           GOARM: ${{ matrix.target.goarm }}
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           CC: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/${{ matrix.target.compiler }}
-          # 多源顺序回退，官方源挂了自动切镜像
-          GOPROXY: https://proxy.golang.org,https://goproxy.cn,https://goproxy.io,direct
+          # | 在任意下载错误时切换下一源；逗号仅在 404/410 时回退
+          GOPROXY: 'https://proxy.golang.org|https://goproxy.cn|https://goproxy.io|direct'
         run: |
+          set -euo pipefail
           export TAGS="${{ steps.cfg.outputs.tags }}"
 
-          # 先单独拉依赖并重试：Go 抓 module zip 不续传，HTTP/2 流一断就整次构建失败
+          # 仅预下载当前目标和构建标签所需依赖，跳过未启用的 Cronet 各平台库
           for i in 1 2 3 4 5; do
-            echo "==> go mod download ($i/5, GOPROXY=$GOPROXY)"
-            if go mod download; then
-              echo "==> 依赖就绪"
+            echo "==> go list -deps ($i/5, GOOS=$GOOS, GOARCH=$GOARCH, GOPROXY=$GOPROXY)"
+            if go list -mod=readonly -deps -tags "$TAGS" ./cmd/sing-box > /dev/null; then
+              echo "==> 目标依赖就绪"
               break
             fi
-            [ "$i" = 5 ] && { echo "::error::依赖下载 5 次均失败"; exit 1; }
+            [ "$i" = 5 ] && { echo "::error::目标依赖解析/下载 5 次均失败，详见上方 Go 错误"; exit 1; }
             sleep 10
           done
 
