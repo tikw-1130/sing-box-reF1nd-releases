@@ -172,6 +172,8 @@ jobs:
         id: pkg
         env:
           VARIANT: ${{ matrix.target.variant }}
+          GOOS: ${{ matrix.target.os }}
+          GOARCH: ${{ matrix.target.arch }}
         run: |
           set -euo pipefail
           if [ "$GOOS" = "windows" ]; then
