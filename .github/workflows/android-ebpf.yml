@@ -85,22 +85,16 @@ jobs:
           set -euo pipefail
           REF="${{ inputs.ref || 'reF1nd-testing' }}"
 
-          BASE="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-          if [[ "$BASE" != *-reF1nd* ]]; then
-            if [[ "$REF" == *testing* ]]; then
-              FAMILY='^v[0-9.]+-(alpha|beta|rc)[0-9.]*-reF1nd$'
-            else
-              FAMILY='^v[0-9.]+-reF1nd$'
-            fi
-            FALLBACK="$(git tag --sort=-v:refname | grep -E "$FAMILY" | head -1 || true)"
-            echo "::warning::tip 上没有 reF1nd 标签（describe=$BASE），回退到 $FALLBACK"
-            BASE="${FALLBACK:-$BASE}"
+          DESCRIBE="$(git describe --tags 2>/dev/null || true)"
+          REV="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [ -z "$REV" ]; then
+            VERSION="0.0.0-$(git rev-parse --short HEAD)"
+          elif [ "$REV" = "$DESCRIBE" ]; then
+            VERSION="${REV#v}"
+          else
+            VERSION="${REV#v}-$(git rev-parse --short HEAD)"
           fi
-
-          BASE="${BASE#v}"
-          BASE="${BASE%%-reF1nd*}"
-          [ -n "$BASE" ] || BASE="0.0.0"
-          VERSION="${BASE}-$(git rev-parse --short HEAD)"
+          echo "base tag: $REV"
 
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
