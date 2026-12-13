@@ -3,7 +3,7 @@ name: Build Android eBPF
 on:
   workflow_dispatch:
     inputs:
-      ref:
+      branch:
         description: 'reF1nd 分支'
         type: choice
         options:
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ebpf-${{ github.ref }}-${{ inputs.ref || 'reF1nd-testing' }}
+  group: android-ebpf-${{ github.ref }}-${{ inputs.branch || 'reF1nd-testing' }}
   cancel-in-progress: true
 
 jobs:
@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: reF1nd/sing-box
-          ref: ${{ inputs.ref || 'reF1nd-testing' }}
+          ref: ${{ inputs.branch || 'reF1nd-testing' }}
           fetch-depth: 0
 
       - name: Read build parameters
@@ -83,7 +83,7 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          REF="${{ inputs.ref || 'reF1nd-testing' }}"
+          REF="${{ inputs.branch || 'reF1nd-testing' }}"
 
           DESCRIBE="$(git describe --tags 2>/dev/null || true)"
           REV="$(git describe --tags --abbrev=0 2>/dev/null || true)"
