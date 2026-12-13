@@ -86,15 +86,14 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          DESCRIBE="$(git describe --tags 2>/dev/null || true)"
           REV="$(git describe --tags --abbrev=0 2>/dev/null || true)"
           if [ -z "$REV" ]; then
-            VERSION="0.0.0-$(git rev-parse --short HEAD)"
-          elif [ "$REV" = "$DESCRIBE" ]; then
-            VERSION="${REV#v}"
+            VERSION="0.0.0"
           else
-            VERSION="${REV#v}-$(git rev-parse --short HEAD)"
+            VERSION="${REV#v}"
+            VERSION="${VERSION%-reF1nd}"
           fi
+          VERSION="${VERSION}-$(git rev-parse --short HEAD)"
           COMMIT="$(git rev-parse HEAD)"
           BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"

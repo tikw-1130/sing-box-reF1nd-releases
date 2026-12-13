@@ -26,17 +26,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build (windows-amd64${{ matrix.target.goamd64 == 'v3' && 'v3' || '' }})
+    name: Build (windows-amd64)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         target:
-          - goamd64: ""
-            tags_file: release/DEFAULT_BUILD_TAGS_WINDOWS
-            extra_tags: with_v2ray_api
-          - goamd64: v3
-            tags_file: release/DEFAULT_BUILD_TAGS_WINDOWS
+          - tags_file: release/DEFAULT_BUILD_TAGS_WINDOWS
             extra_tags: with_v2ray_api
     env:
       GOPROXY: 'https://proxy.golang.org|https://goproxy.cn|https://goproxy.io|direct'
@@ -76,15 +72,14 @@ jobs:
         id: ver
         run: |
           set -euo pipefail
-          DESCRIBE="$(git describe --tags 2>/dev/null || true)"
           REV="$(git describe --tags --abbrev=0 2>/dev/null || true)"
           if [ -z "$REV" ]; then
-            VERSION="0.0.0-$(git rev-parse --short HEAD)"
-          elif [ "$REV" = "$DESCRIBE" ]; then
-            VERSION="${REV#v}"
+            VERSION="0.0.0"
           else
-            VERSION="${REV#v}-$(git rev-parse --short HEAD)"
+            VERSION="${REV#v}"
+            VERSION="${VERSION%-reF1nd}"
           fi
+          VERSION="${VERSION}-$(git rev-parse --short HEAD)"
           COMMIT="$(git rev-parse HEAD)"
           BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -112,7 +107,6 @@ jobs:
           CGO_ENABLED: "0"
           GOOS: windows
           GOARCH: amd64
-          GOAMD64: ${{ matrix.target.goamd64 }}
           GOTOOLCHAIN: local
           TAGS: ${{ steps.cfg.outputs.tags }}
         run: |
@@ -127,12 +121,11 @@ jobs:
       - name: Package
         id: pkg
         env:
-          GOAMD64: ${{ matrix.target.goamd64 }}
           GOOS: windows
           GOARCH: amd64
         run: |
           set -euo pipefail
-          PKG="sing-box-${VERSION}-windows-${GOARCH}${GOAMD64:+$GOAMD64}"
+          PKG="sing-box-${VERSION}-windows-${GOARCH}"
           mkdir -p pack && cp dist/sing-box.exe pack/sing-box.exe
           (cd pack && zip -q -j "../${PKG}.zip" sing-box.exe)
           sha256sum "$PKG.zip" > "$PKG.zip.sha256"
@@ -184,8 +177,6 @@ jobs:
             echo "| Version | \`$VERSION\` |"
             echo "| Commit | [\`$COMMIT\`](https://github.com/reF1nd/sing-box/commit/$COMMIT) |"
             echo "| Built At | $BUILT_AT |"
-            echo
-            echo "amd64v3 仅限支持 AVX2/FMA 的 CPU。"
           } > notes.md
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
             --title "sing-box $VERSION (windows x86_64)" \
