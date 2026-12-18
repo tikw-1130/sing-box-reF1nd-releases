@@ -39,11 +39,36 @@ jobs:
             compiler: i686-linux-android35-clang
     steps:
       - name: Checkout reF1nd/sing-box
+        id: checkout
+        continue-on-error: true
         uses: actions/checkout@v6
         with:
           repository: reF1nd/sing-box
           ref: ${{ inputs.branch || 'reF1nd-testing' }}
           fetch-depth: 0
+
+      # runner 到 github.com 偶发连不上时，checkout 会直接失败（git exit 128），后面所有步骤被跳过。
+      # 这里只加失败重试：仓库、分支、fetch-depth: 0 与上面完全一致，成功路径不变。
+      - name: Wait before checkout retry
+        if: steps.checkout.outcome == 'failure'
+        run: |
+          sleep 30
+          rm -rf .git
+
+      - name: Checkout reF1nd/sing-box (retry)
+        id: checkout-retry
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v6
+        with:
+          repository: reF1nd/sing-box
+          ref: ${{ inputs.branch || 'reF1nd-testing' }}
+          fetch-depth: 0
+
+      - name: Fail when checkout still fails
+        if: steps.checkout.outcome == 'failure' && steps.checkout-retry.outcome != 'success'
+        run: |
+          echo "::error::checkout 两次均失败（多为 runner 到 github.com 的网络抖动），请重新运行该 job"
+          exit 1
 
       - name: Read build parameters
         id: cfg
