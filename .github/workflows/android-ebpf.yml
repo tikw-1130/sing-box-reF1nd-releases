@@ -47,8 +47,6 @@ jobs:
           ref: ${{ inputs.branch || 'reF1nd-testing' }}
           fetch-depth: 0
 
-      # runner 到 github.com 偶发连不上时，checkout 会直接失败（git exit 128），后面所有步骤被跳过。
-      # 这里只加失败重试：仓库、分支、fetch-depth: 0 与上面完全一致，成功路径不变。
       - name: Wait before checkout retry
         if: steps.checkout.outcome == 'failure'
         run: |
