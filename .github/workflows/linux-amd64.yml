@@ -91,7 +91,7 @@ jobs:
             VERSION="0.0.0"
           else
             VERSION="${REV#v}"
-            VERSION="${VERSION%-reF1nd}"
+            VERSION="${VERSION%%-reF1nd*}"
           fi
           VERSION="${VERSION}-$(git rev-parse --short HEAD)"
           COMMIT="$(git rev-parse HEAD)"
